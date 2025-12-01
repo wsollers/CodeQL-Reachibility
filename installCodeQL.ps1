@@ -93,8 +93,10 @@ function Install-CodeQL {
         
         # Get installed version
         try {
-            $installedVersion = & $codeqlExe version --format=terse 2>$null
-            Write-Host "Installed version: $installedVersion" -ForegroundColor Cyan
+            $installedVersion = & $codeqlExe version --format=terse -ErrorAction SilentlyContinue
+            if ($installedVersion) {
+                Write-Host "Installed version: $installedVersion" -ForegroundColor Cyan
+            }
         }
         catch {
             Write-Warning "Could not determine installed version"
@@ -123,9 +125,14 @@ function Install-CodeQL {
     
     try {
         # Download the asset
-        $progressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $downloadUrl -OutFile $downloadPath -UseBasicParsing
-        $progressPreference = 'Continue'
+        $savedProgressPreference = $global:ProgressPreference
+        try {
+            $global:ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $downloadUrl -OutFile $downloadPath -UseBasicParsing
+        }
+        finally {
+            $global:ProgressPreference = $savedProgressPreference
+        }
         
         Write-Host "Download complete. Extracting..." -ForegroundColor Yellow
         
@@ -160,8 +167,15 @@ function Install-CodeQL {
         
         # Verify installation
         if (Test-Path $codeqlExe) {
-            $installedVersion = & $codeqlExe version --format=terse 2>$null
-            Write-Host "Installed version: $installedVersion" -ForegroundColor Cyan
+            try {
+                $installedVersion = & $codeqlExe version --format=terse -ErrorAction SilentlyContinue
+                if ($installedVersion) {
+                    Write-Host "Installed version: $installedVersion" -ForegroundColor Cyan
+                }
+            }
+            catch {
+                Write-Warning "Could not determine installed version"
+            }
         }
         
         return $codeqlPath
@@ -214,12 +228,17 @@ function Install-CodeQLQueries {
     
     try {
         # Download the queries
-        $progressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $downloadUrl -OutFile $downloadPath -UseBasicParsing -Headers @{
-            "Accept" = "application/vnd.github.v3+json"
-            "User-Agent" = "PowerShell-CodeQL-Installer"
+        $savedProgressPreference = $global:ProgressPreference
+        try {
+            $global:ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $downloadUrl -OutFile $downloadPath -UseBasicParsing -Headers @{
+                "Accept" = "application/vnd.github.v3+json"
+                "User-Agent" = "PowerShell-CodeQL-Installer"
+            }
         }
-        $progressPreference = 'Continue'
+        finally {
+            $global:ProgressPreference = $savedProgressPreference
+        }
         
         Write-Host "Download complete. Extracting..." -ForegroundColor Yellow
         
